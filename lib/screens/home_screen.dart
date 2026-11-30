@@ -31,7 +31,7 @@ class HomeScreen extends StatelessWidget {
           children: [
             // Message de bienvenue
             const Text(
-              'Bonjour, Aïssata',
+              'Bonjour, Aîssata',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),

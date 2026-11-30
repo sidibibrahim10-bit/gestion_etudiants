@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:gestion_etudiants/viewmodels/login_view_model.dart';
 
+import 'add_etudiant_screen.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -13,24 +15,67 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final LoginViewModel _loginViewModel = LoginViewModel();
+
   bool _obscurePassword = true;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _loginViewModel.dispose();
     super.dispose();
   }
 
-  void _submitLogin() {
-    if (_formKey.currentState!.validate()) {
-      // Si la saisie est valide, on simule la connexion et on ouvre le tableau de bord
+  Future<void> _submitLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+
+    setState(() => _isSubmitting = true);
+    final success = await _loginViewModel.login(email, password);
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (!success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Connexion réussie ! Bienvenue.'),
-          backgroundColor: Colors.green,
+        SnackBar(
+          content: Text(_loginViewModel.errorMessage ?? 'Échec de connexion.'),
+          backgroundColor: Colors.red,
         ),
       );
+      return;
+    }
+
+    final isAdmin = email == 'admin@eni-abt.edu';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isAdmin
+              ? 'Connexion administrateur simulée réussie.'
+              : 'Connexion étudiant simulée réussie.',
+        ),
+        backgroundColor: Colors.green,
+      ),
+    );
+
+    if (isAdmin) {
+      final nouvelEtudiant = await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const AddEtudiantScreen()),
+      );
+      if (!mounted) return;
+      if (nouvelEtudiant != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Fiche étudiant enregistrée en mémoire locale.'),
+          ),
+        );
+      }
+    } else {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const HomeScreen()),
@@ -62,12 +107,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Veuillez vous connecter pour continuer',
-                    style: TextStyle(color: Colors.grey),
+                    'Étudiant : etudiant@eni-abt.edu | Admin : admin@eni-abt.edu',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey, fontSize: 13),
                   ),
                   const SizedBox(height: 32),
 
-                  // Champ E-mail
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -89,7 +134,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Champ Mot de passe
                   TextFormField(
                     controller: _passwordController,
                     obscureText: _obscurePassword,
@@ -122,20 +166,28 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Bouton Se connecter
                   SizedBox(
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton(
-                      onPressed: _submitLogin,
+                      onPressed: _isSubmitting ? null : _submitLogin,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.blue,
                         foregroundColor: Colors.white,
                       ),
-                      child: const Text(
-                        'Se connecter',
-                        style: TextStyle(fontSize: 18),
-                      ),
+                      child: _isSubmitting
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Se connecter',
+                              style: TextStyle(fontSize: 18),
+                            ),
                     ),
                   ),
                 ],
